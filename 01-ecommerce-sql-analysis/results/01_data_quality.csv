@@ -1,0 +1,13 @@
+check_name,issues_or_count,kind
+orders: total rows,99441,info
+orders: duplicate order_id,0,check
+orders: no matching customer,0,check
+orders: no order items,775,check
+delivered orders: missing delivery date,8,check
+order items: price <= 0,0,check
+order items: product not in products table,0,check
+products: missing category,610,check
+orders: more than one review,547,check
+delivered orders: paid amount differs from items + freight by > 1.00,309,check
+order_facts: rows in analysis scope,96211,info
+order_facts: distinct customers in scope,93104,info
