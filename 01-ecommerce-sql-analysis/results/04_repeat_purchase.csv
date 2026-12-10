@@ -1,0 +1,4 @@
+customer_group,customers,pct_of_customers,revenue,pct_of_revenue,revenue_per_customer
+1 order,90315,97.0,14516509.56,94.4,160.73
+2 orders,2562,2.75,745690.38,4.85,291.06
+3+ orders,227,0.24,115609.97,0.75,509.3

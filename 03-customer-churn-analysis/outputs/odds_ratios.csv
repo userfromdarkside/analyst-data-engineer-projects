@@ -1,0 +1,29 @@
+term,coefficient,odds_ratio
+InternetService_Fiber optic,0.996,2.708
+MultipleLines_No phone service,0.396,1.487
+PaperlessBilling_Yes,0.337,1.401
+StreamingMovies_Yes,0.32,1.377
+MultipleLines_Yes,0.316,1.371
+PaymentMethod_Electronic check,0.312,1.366
+StreamingTV_Yes,0.306,1.358
+SeniorCitizen_Yes,0.217,1.242
+DeviceProtection_Yes,0.018,1.018
+Partner_Yes,-0.002,0.998
+PaymentMethod_Mailed check,-0.011,0.989
+gender_Male,-0.022,0.978
+PaymentMethod_Credit card (automatic),-0.09,0.914
+OnlineBackup_Yes,-0.094,0.91
+MonthlyCharges,-0.122,0.885
+OnlineSecurity_No internet service,-0.131,0.878
+InternetService_No,-0.131,0.878
+TechSupport_No internet service,-0.131,0.878
+OnlineBackup_No internet service,-0.131,0.878
+DeviceProtection_No internet service,-0.131,0.878
+StreamingMovies_No internet service,-0.131,0.878
+StreamingTV_No internet service,-0.131,0.878
+Dependents_Yes,-0.169,0.845
+TechSupport_Yes,-0.316,0.729
+OnlineSecurity_Yes,-0.344,0.709
+Contract_One year,-0.656,0.519
+tenure,-0.84,0.432
+Contract_Two year,-1.315,0.269

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Australian retail trade dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --page: #f6f6f4; --border: #e3e3e0;
+    --text: #191919; --muted: #666666; --grid: #e9e9e6;
+    --series: #257de0; --series-soft: #9dc8f7; --up: #006c10; --down: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface: #191919; --page: #101010; --border: #333333;
+      --text: #efefef; --muted: #9c9c9c; --grid: #2c2c2c;
+      --series: #338ced; --series-soft: #1757ac; --up: #5fd272; --down: #f08a84;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+           border-radius: 8px; padding: 8px 10px; min-width: 200px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+  .tile, .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .tile .label { font-size: 12px; color: var(--muted); }
+  .tile .value { font-size: 26px; font-weight: 650; margin-top: 2px; }
+  .tile .note { font-size: 12px; color: var(--muted); }
+  .value.up { color: var(--up); } .value.down { color: var(--down); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card h2 { font-size: 14px; margin: 0 0 2px; }
+  .card p { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+  .chart { position: relative; height: 280px; width: 100%; min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  .notice { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid #f2a600;
+            border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
+  .notice[hidden] { display: none; }
+  details { margin-top: 12px; } summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  details { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 18px; }
+  @media (max-width: 760px) { .tiles { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr; }
+                              select { min-width: 0; width: 100%; } .filters label { flex: 1 1 140px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Australian retail trade dashboard</h1>
+  <p class="sub" id="subtitle"></p>
+
+  <div class="filters">
+    <label>State or territory <select id="state" aria-label="State or territory"></select></label>
+    <label>Industry group <select id="industry" aria-label="Industry group"></select></label>
+    <label>Trend period
+      <select id="period" aria-label="Trend period">
+        <option value="60">Last 5 years</option>
+        <option value="120" selected>Last 10 years</option>
+        <option value="0">Since 2000</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="notice" id="notice" role="note" hidden></div>
+
+  <section class="tiles" aria-label="Key figures">
+    <div class="tile"><div class="label">Annual turnover</div><div class="value" id="kpi-turnover"></div><div class="note" id="kpi-turnover-note"></div></div>
+    <div class="tile"><div class="label">Annual growth</div><div class="value" id="kpi-growth"></div><div class="note">against the 12 months before</div></div>
+    <div class="tile"><div class="label" id="kpi-month-label">Latest month</div><div class="value" id="kpi-month-yoy"></div><div class="note">against the same month a year earlier</div></div>
+    <div class="tile"><div class="label">5-year growth rate</div><div class="value" id="kpi-cagr"></div><div class="note">compound, per year</div></div>
+  </section>
+
+  <section class="grid">
+    <div class="card wide">
+      <h2 id="trend-title">Rolling 12-month turnover</h2>
+      <p>Each point is the total for the 12 months ending that month, which removes the December peak.</p>
+      <div class="chart"><canvas id="trend" role="img" aria-label="Line chart of rolling 12-month turnover"></canvas></div>
+    </div>
+    <div class="card">
+      <h2 id="growth-title">Annual growth by industry group</h2>
+      <p>Latest 12 months against the 12 months before.</p>
+      <div class="chart"><canvas id="growth" role="img" aria-label="Bar chart of annual growth by industry group"></canvas></div>
+    </div>
+    <div class="card">
+      <h2 id="states-title">Annual turnover by state</h2>
+      <p>Latest 12 months. The selected state is shown in the darker blue.</p>
+      <div class="chart"><canvas id="states" role="img" aria-label="Bar chart of annual turnover by state"></canvas></div>
+    </div>
+    <div class="card wide">
+      <h2 id="season-title">Seasonal pattern</h2>
+      <p>Average turnover in each calendar month over the last 5 years, indexed so that an average month is 100.</p>
+      <div class="chart" style="height:220px"><canvas id="season" role="img" aria-label="Bar chart of seasonal index by month"></canvas></div>
+    </div>
+  </section>
+
+  <details>
+    <summary>Show the figures as a table</summary>
+    <table id="table"></table>
+  </details>
+
+  <footer id="footer"></footer>
+</main>
+
+<script src="vendor/chart.umd.js"></script>
+<script src="data.js"></script>
+<script>
+const D = window.RETAIL_DATA;
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const $ = id => document.getElementById(id);
+const sum = a => a.reduce((x, y) => x + y, 0);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+// ---- KPI definitions (requirements/01-business-requirements.md, section 6) ----
+function kpis(v) {
+  const n = v.length;
+  const mat = sum(v.slice(n - 12)), prev = sum(v.slice(n - 24, n - 12)), fiveAgo = sum(v.slice(n - 72, n - 60));
+  return {
+    turnover: mat,
+    growth: 100 * (mat / prev - 1),
+    monthYoy: 100 * (v[n - 1] / v[n - 13] - 1),
+    cagr: 100 * (Math.pow(mat / fiveAgo, 1 / 5) - 1),
+  };
+}
+function rolling12(v) {
+  const out = []; let run = 0;
+  for (let i = 0; i < v.length; i++) { run += v[i]; if (i >= 12) run -= v[i - 12]; if (i >= 11) out.push(run); }
+  return out;   // out[0] is the 12 months ending at index 11
+}
+function seasonalIndex(v) {
+  const last = v.slice(v.length - 60), firstMonth = (D.months.length - 60) % 12;
+  const byMonth = Array.from({ length: 12 }, () => []);
+  last.forEach((x, i) => byMonth[(firstMonth + i) % 12].push(x));
+  const overall = sum(last) / last.length;
+  return byMonth.map(a => 100 * (sum(a) / a.length) / overall);
+}
+
+const money = m => m >= 1000 ? "$" + (m / 1000).toFixed(1) + "B" : "$" + m.toFixed(0) + "M";
+const pct = p => (p >= 0 ? "+" : "−") + Math.abs(p).toFixed(1) + "%";
+// On a narrow screen, long axis labels wrap onto two or three lines instead of being cut off
+function wrapLabel(label) {
+  if (window.innerWidth >= 760 || label.length <= 18) return label;
+  const lines = [""];
+  label.split(" ").forEach(w => {
+    if ((lines[lines.length - 1] + " " + w).trim().length > 18) lines.push(w);
+    else lines[lines.length - 1] = (lines[lines.length - 1] + " " + w).trim();
+  });
+  return lines;
+}
+const monthLabel = ym => MONTHS[+ym.slice(5) - 1] + " " + ym.slice(0, 4);
+
+const charts = {};
+function draw(id, config) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart($(id), config);
+}
+function baseOptions(extra) {
+  const grid = css("--grid"), muted = css("--muted");
+  return Object.assign({
+    responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: grid, drawTicks: false }, border: { display: false }, ticks: { color: muted } },
+      y: { grid: { color: grid, drawTicks: false }, border: { display: false }, ticks: { color: muted } },
+    },
+  }, extra);
+}
+
+function setKpi(id, text, raw, signed) {
+  const el = $(id);
+  el.textContent = text;
+  el.dataset.value = raw.toFixed(4);
+  el.classList.remove("up", "down");
+  if (signed) el.classList.add(raw >= 0 ? "up" : "down");
+}
+
+function render() {
+  const state = $("state").value, industry = $("industry").value, period = +$("period").value;
+  const values = D.series[state][industry];
+  const latest = monthLabel(D.months[D.months.length - 1]);
+  const series = css("--series"), soft = css("--series-soft"), text = css("--text");
+
+  // Notice for totals the ABS does not fully publish
+  const gaps = D.partial.filter(p => state === "Australia" || p.state === state);
+  const notice = $("notice");
+  const affected = industry === "All retail" || gaps.some(p => p.missing.includes(industry));
+  if (!values) {
+    notice.hidden = false;
+    notice.textContent = "⚠ The ABS does not publish " + industry + " for " + state + ". Choose another industry group or state.";
+  } else if (gaps.length && affected) {
+    notice.hidden = false;
+    notice.textContent = "⚠ Partial total: " + gaps.map(p => p.state + " excludes " + p.missing.join(" and ")).join("; ") +
+      ", which the ABS does not publish.";
+  } else { notice.hidden = true; }
+
+  $("table").innerHTML = "";
+  if (!values) {
+    ["kpi-turnover", "kpi-growth", "kpi-month-yoy", "kpi-cagr"].forEach(id => { $(id).textContent = "n/a"; delete $(id).dataset.value; $(id).classList.remove("up", "down"); });
+    ["trend", "growth", "states", "season"].forEach(id => { if (charts[id]) { charts[id].destroy(); delete charts[id]; } });
+    return;
+  }
+
+  // KPI tiles
+  const k = kpis(values);
+  setKpi("kpi-turnover", money(k.turnover), k.turnover, false);
+  $("kpi-turnover-note").textContent = "12 months to " + latest;
+  setKpi("kpi-growth", pct(k.growth), k.growth, true);
+  $("kpi-month-label").textContent = latest;
+  setKpi("kpi-month-yoy", pct(k.monthYoy), k.monthYoy, true);
+  setKpi("kpi-cagr", pct(k.cagr), k.cagr, true);
+
+  // 1. Trend
+  const roll = rolling12(values), rollMonths = D.months.slice(11);
+  const from = period ? Math.max(0, roll.length - period) : 0;
+  $("trend-title").textContent = "Rolling 12-month turnover: " + industry + ", " + state;
+  draw("trend", { type: "line",
+    data: { labels: rollMonths.slice(from).map(monthLabel),
+            datasets: [{ data: roll.slice(from), borderColor: series, borderWidth: 2, pointRadius: 0, pointHitRadius: 12, tension: 0 }] },
+    options: baseOptions({
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => money(c.parsed.y) + " in the 12 months to " + c.label } } },
+      scales: {
+        x: { grid: { display: false }, border: { display: false }, ticks: { color: css("--muted"), maxTicksLimit: 8, maxRotation: 0 } },
+        y: { grid: { color: css("--grid"), drawTicks: false }, border: { display: false }, ticks: { color: css("--muted"), callback: v => money(v) } },
+      } }) });
+
+  // 2. Growth by industry group for the selected state
+  const groups = D.industries.filter(i => D.series[state][i]);
+  const growth = groups.map(i => kpis(D.series[state][i]).growth);
+  $("growth-title").textContent = "Annual growth by industry group: " + state;
+  draw("growth", { type: "bar",
+    data: { labels: groups.map(wrapLabel), datasets: [{ data: growth, backgroundColor: groups.map(g => g === industry ? series : soft), borderRadius: 4, barPercentage: 0.7 }] },
+    options: baseOptions({ indexAxis: "y",
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => pct(c.parsed.x) } } },
+      scales: {
+        x: { grid: { color: css("--grid"), drawTicks: false }, border: { display: false }, ticks: { color: css("--muted"), callback: v => v + "%" } },
+        y: { grid: { display: false }, border: { display: false }, ticks: { color: text } },
+      } }) });
+
+  // 3. Turnover by state for the selected industry
+  const states = D.states.filter(s => s !== "Australia" && D.series[s][industry])
+    .map(s => ({ s, t: sum(D.series[s][industry].slice(-12)) })).sort((a, b) => b.t - a.t);
+  const national = sum(D.series["Australia"][industry].slice(-12));
+  $("states-title").textContent = "Annual turnover by state: " + industry;
+  draw("states", { type: "bar",
+    data: { labels: states.map(x => wrapLabel(x.s)), datasets: [{ data: states.map(x => x.t),
+            backgroundColor: states.map(x => (state === "Australia" || x.s === state) ? series : soft), borderRadius: 4, barPercentage: 0.7 }] },
+    options: baseOptions({ indexAxis: "y",
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => money(c.parsed.x) + " (" + (100 * c.parsed.x / national).toFixed(1) + "% of Australia)" } } },
+      scales: {
+        x: { grid: { color: css("--grid"), drawTicks: false }, border: { display: false }, ticks: { color: css("--muted"), callback: v => money(v) } },
+        y: { grid: { display: false }, border: { display: false }, ticks: { color: text } },
+      } }) });
+
+  // 4. Seasonality
+  const season = seasonalIndex(values);
+  $("season-title").textContent = "Seasonal pattern: " + industry + ", " + state;
+  draw("season", { type: "bar",
+    data: { labels: MONTHS, datasets: [{ data: season, backgroundColor: series, borderRadius: 4, barPercentage: 0.6 }] },
+    options: baseOptions({
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => "Index " + c.parsed.y.toFixed(0) + " (average month = 100)" } } },
+      scales: {
+        x: { grid: { display: false }, border: { display: false }, ticks: { color: css("--muted") } },
+        y: { beginAtZero: true, grid: { color: css("--grid"), drawTicks: false }, border: { display: false }, ticks: { color: css("--muted") } },
+      } }) });
+
+  // Table view
+  let html = "<tr><th>Industry group, " + state + "</th><th>Annual turnover</th><th>Annual growth</th><th>" + latest + " vs a year earlier</th><th>5-year growth rate</th><th>Share of state</th></tr>";
+  const stateTotal = sum(D.series[state]["All retail"].slice(-12));
+  groups.forEach(g => { const x = kpis(D.series[state][g]);
+    html += "<tr><td>" + g + "</td><td>" + money(x.turnover) + "</td><td>" + pct(x.growth) + "</td><td>" + pct(x.monthYoy) + "</td><td>" + pct(x.cagr) + "</td><td>" + (100 * x.turnover / stateTotal).toFixed(1) + "%</td></tr>"; });
+  $("table").innerHTML = html;
+}
+
+function init() {
+  D.states.forEach(s => $("state").add(new Option(s, s)));
+  D.industries.forEach(i => $("industry").add(new Option(i, i)));
+  const first = monthLabel(D.months[0]), last = monthLabel(D.months[D.months.length - 1]);
+  $("subtitle").textContent = "Monthly retail turnover by state and industry group, " + first + " to " + last + ".";
+  $("footer").textContent = "Source: " + D.source + ". Not seasonally adjusted. Figures in current prices.";
+  ["state", "industry", "period"].forEach(id => $(id).addEventListener("change", render));
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  matchMedia("(max-width: 759px)").addEventListener("change", render);
+  render();
+}
+init();
+</script>
+</body>
+</html>
